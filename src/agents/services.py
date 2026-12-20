@@ -259,7 +259,8 @@ def listening_exercise(text: str):
 # -----------------------------------------------------------------------------
 def skill_type_classification(text: str):
     """Menentukan kebutuhan latihan yang tepat berdasarkan pesan yang disampaikan oleh peserta"""
-
+    logger.info(f"skill_type_classification dipanggil: {text}")
+    
     model = env.GEMINI_MODEL
     system_instruction = prompts.load_instruction("agent-skill-type-classifier")
     prompt = f"Analisa pesan yang disampaikan oleh peserta kemudian tentukan latihan 'skill_types' yang tepat :\n{text}"
