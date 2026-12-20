@@ -31,7 +31,7 @@ app_bot = (
     Application.builder().token(env.TELEGRAM_BOT_TOKEN).defaults(bot_config).build()
 )
 
-app_bot.add_handler(CommandHandler("start", app_telegram_bot.handle_text))
+app_bot.add_handler(CommandHandler("start", app_telegram_bot.start_command))
 app_bot.add_handler(CommandHandler("report", app_telegram_bot.report_command))
 
 app_bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, app_telegram_bot.handle_text))
@@ -82,12 +82,9 @@ async def telegram_webhook(request: Request):
 
     try:
         req_body = await request.json()
-        # conversi data dari server telegram ke dalam format python-telegram-bot
         telegram_bot_data = Update.de_json(req_body, app_bot.bot)
-        await app_bot.process.update(telegram_bot_data)
-
+        await app_bot.process_update(telegram_bot_data)
         return Response(status_code=status.HTTP_200_OK)
-    except:
-        logger.error("Error processing data telegram: {e}")
+    except Exception as e:
+        logger.exception(f"Error processing data telegram: {e}")
         return Response(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
