@@ -28,7 +28,7 @@ timezone = ZoneInfo("Asia/Jakarta")
 bot_config = Defaults(parse_mode=ParseMode.MARKDOWN_V2, tzinfo=timezone)
 
 app_bot = (
-    Application.builder().token(env.TELEGRAM_BOT_TOKEN).defaults(bot_config).build
+    Application.builder().token(env.TELEGRAM_BOT_TOKEN).defaults(bot_config).build()
 )
 
 app_bot.add_handler(CommandHandler("start", app_telegram_bot.handle_text))
