@@ -44,7 +44,7 @@ app_bot.job_queue.run_daily(
 )
 
 #error handler
-app_bot.add_erro_handler(app_telegram_bot.error_handler)
+app_bot.add_error_handler(app_telegram_bot.error_handler)
 
 chat_repository = ChatRepository()
 supabase_client = supabase.get_supabase_client()
