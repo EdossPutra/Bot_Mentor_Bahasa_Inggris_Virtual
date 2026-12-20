@@ -154,7 +154,10 @@ def _listening_generate_audio_script(generate_script: ListeningExerciseSchema):
     speaker_two = generate_script.speaker_two
 
     # Format multi-speaker: satu teks, tiap baris "Nama: kalimat"
-    dialog = "\n".join(f"{line.speaker}: {line.text}" for line in script)
+    dialog = "\n".join(
+        f"{line.speech_metadata.speaker}: ({line.speech_metadata.style}) {line.text}"
+        for line in script
+    )
 
     response = gemini_client.models.generate_content(
         model=model,
