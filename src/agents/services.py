@@ -260,25 +260,29 @@ def listening_exercise(text: str):
 def skill_type_classification(text: str):
     """Menentukan kebutuhan latihan yang tepat berdasarkan pesan yang disampaikan oleh peserta"""
     logger.info(f"skill_type_classification dipanggil: {text}")
-    
-    model = env.GEMINI_MODEL
-    system_instruction = prompts.load_instruction("agent-skill-type-classifier")
-    prompt = f"Analisa pesan yang disampaikan oleh peserta kemudian tentukan latihan 'skill_types' yang tepat :\n{text}"
 
-    response = gemini_client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            response_json_schema=EvaluateUserIntentionSchema.model_json_schema(),
-            temperature=0.3,  # rendah = jawaban lebih konsisten/deterministik
-        ),
-    )
+    try:
+        model = env.GEMINI_MODEL
+        system_instruction = prompts.load_instruction("agent-skill-type-classifier")
+        prompt = f"Analisa pesan yang disampaikan oleh peserta kemudian tentukan latihan 'skill_types' yang tepat :\n{text}"
 
-    data = EvaluateUserIntentionSchema.model_validate(json.loads(response.text))
+        response = gemini_client.models.generate_content(
+            model=model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_json_schema=EvaluateUserIntentionSchema.model_json_schema(),
+                temperature=0.3,  # rendah = jawaban lebih konsisten/deterministik
+            ),
+        )
 
-    # Setelah skill ditentukan, langsung buatkan latihannya
-    return generate_exercise(text=text, skill_types=data.skill_types)
+        data = EvaluateUserIntentionSchema.model_validate(json.loads(response.text))
+
+        # Setelah skill ditentukan, langsung buatkan latihannya
+        return generate_exercise(text=text, skill_types=data.skill_types)
+    except Exception:
+        logger.exception("skill_type_classification gagal")
+        raise
 
 
 # -----------------------------------------------------------------------------
