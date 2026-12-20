@@ -235,7 +235,7 @@ def listening_exercise(text: str):
     audio_wave_bytes = _raw_audio_to_bytes(raw_audio)
 
     #upload supabase storage
-    result_upload = supabase.client.storage.from_("artifacts").upload(
+    result_upload = supabase_client.storage.from_("artifacts").upload(
         path=file_name,
         file=audio_wave_bytes,
         file_options={"content-type": "audio/wav"},
@@ -404,7 +404,7 @@ def generate_report(
     result_upload = supabase_client.storage.from_("artifacts").upload(
         path=report_file_path,
         file=pdf_file_bytes,
-        file_options={"content-types": "application/json"}
+        file_options={"content-type": "application/pdf"}
     )
     logger.success(f"Berhasil membuat laporan: {result_upload.path}")
     return result_upload.path # path PDF dikembalikan agar bisa dikirim ke peserta
