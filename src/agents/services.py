@@ -148,25 +148,20 @@ def _listening_generate_script(text: str):
 
 def _listening_generate_audio_script(generate_script: ListeningExerciseSchema):
     """Tahap 2: ubah script menjadi audio (text-to-speech) dengan 2 suara berbeda."""
-    model = env.GEMINI_MODEL_TTS  # model khusus TTS
+    model = env.GEMINI_MODEL_TTS
     script = generate_script.script
-    speaker_one = generate_script.speaker_one  # nama pembicara 1 (harus sama dengan di script)
-    speaker_two = generate_script.speaker_two  # nama pembicara 2
+    speaker_one = generate_script.speaker_one
+    speaker_two = generate_script.speaker_two
 
-    parts = [ line.model_dump() for line in script] #list of dictionary yang dibutuhkan 0leh model gemini
+    # Format multi-speaker: satu teks, tiap baris "Nama: kalimat"
+    dialog = "\n".join(f"{line.speaker}: {line.text}" for line in script)
 
     response = gemini_client.models.generate_content(
         model=model,
-        contents= [
-            {
-                "role": "user",
-                "parts": parts
-            }
-        ],
+        contents=dialog,
         config=types.GenerateContentConfig(
-            response_modalities=["AUDIO"],  # minta output berupa audio, bukan teks
+            response_modalities=["AUDIO"],
             speech_config=types.SpeechConfig(
-                # Konfigurasi multi-speaker: tiap nama pembicara dipetakan ke satu suara
                 multi_speaker_voice_config=types.MultiSpeakerVoiceConfig(
                     speaker_voice_configs=[
                         types.SpeakerVoiceConfig(
@@ -175,30 +170,30 @@ def _listening_generate_audio_script(generate_script: ListeningExerciseSchema):
                                 prebuilt_voice_config=types.PrebuiltVoiceConfig(
                                     voice_name="Puck"
                                 )
-                            )
-                        ),  # speaker one ~ laki-laki ~ puck
+                            ),
+                        ),
                         types.SpeakerVoiceConfig(
                             speaker=speaker_two,
                             voice_config=types.VoiceConfig(
                                 prebuilt_voice_config=types.PrebuiltVoiceConfig(
                                     voice_name="Kore"
                                 )
-                            )
-                        ),  # speaker two ~ perempuan ~ Kore
+                            ),
+                        ),
                     ]
                 )
-            )
-        )
+            ),
+        ),
     )
 
-    # Ambil data audio mentah (PCM) dari respons.
-    # Respons bisa punya beberapa candidate -> tiap candidate punya beberapa part.
     candidates = response.candidates or []
     for candidate in candidates:
         parts = candidate.content.parts if candidate.content else []
         for part in parts:
             if part.inline_data and part.inline_data.data:
-                return part.inline_data.data  # bytes PCM
+                return part.inline_data.data
+
+    raise ValueError("Model TTS tidak mengembalikan audio")
 
 
 # raw audio adalah format PCM hasil generate audio dari gemini 3.8 flash tts
@@ -221,40 +216,42 @@ def _raw_audio_to_bytes(
 
 def listening_exercise(text: str):
     logger.info("listening_exercise dipanggil")
-    # Pastikan folder output ada
+    try:
+        # timestamp dibuat per pemanggilan, supaya nama file tidak bentrok
+        file_name = f"listening-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.wav"
 
-    file_name =  f"listening-{timestamp}.wav"
+        # 1. Buat script percakapan dua orang
+        generate_script = _listening_generate_script(text=text)
 
-    # 1. Model pertama: buat script percakapan dua orang
-    generate_script = _listening_generate_script(text=text)
+        # 2. Ubah script menjadi audio (TTS)
+        raw_audio = _listening_generate_audio_script(generate_script=generate_script)
 
-    # 2. Model kedua (TTS): ubah script menjadi audio
-    raw_audio = _listening_generate_audio_script(generate_script=generate_script)
+        # 3. Bungkus menjadi file wav
+        audio_wave_bytes = _raw_audio_to_bytes(raw_audio)
 
-    # 3. Simpan audio menjadi file wave
-    audio_wave_bytes = _raw_audio_to_bytes(raw_audio)
+        # 4. Upload ke Supabase storage
+        result_upload = supabase_client.storage.from_("artifacts").upload(
+            path=file_name,
+            file=audio_wave_bytes,
+            file_options={"content-type": "audio/wav"},
+        )
 
-    #upload supabase storage
-    result_upload = supabase_client.storage.from_("artifacts").upload(
-        path=file_name,
-        file=audio_wave_bytes,
-        file_options={"content-type": "audio/wav"},
-    )
+        # 5. Titipkan ke artifacts agar terkirim ke user
+        artifacts.add(
+            path=result_upload.path,
+            kind="audio",
+            caption="dengarkan audio latihan listening ini, lalu jawab pertanyaan",
+        )
 
-    # 4. Catat file audio ke channel / artifacts agar terkirim ke peserta
-    artifacts.add(
-        path=result_upload.path,
-        kind="audio",
-        caption="dengarkan audio latihan listening ini, lalu jawab pertanyaan",
-    )
+        question_text = "\n".join(f"- {question}" for question in generate_script.questions)
 
-    # 5. Susun daftar pertanyaan sebagai bullet list
-    question_text = "\n".join(f"- {question}" for question in generate_script.questions)
-
-    return (
-        "audio latihan listening sudah berhasil dibuat dan terlampir otomatis \n"
-        f"Pertanyaan : {question_text}"
-    )
+        return (
+            "audio latihan listening sudah berhasil dibuat dan terlampir otomatis \n"
+            f"Pertanyaan : {question_text}"
+        )
+    except Exception:
+        logger.exception("listening_exercise gagal")
+        raise
 
 
 # -----------------------------------------------------------------------------
