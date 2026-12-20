@@ -71,14 +71,14 @@ class LeaAgent:
             self.history = self.history[-MAX_HISTORY_ITEMS:]      
 
         self.chat_model = self.gemini_client.chats.create(
-            model = env.GEMINI_API_KEY, 
+            model = env.GEMINI_MODEL, 
             config=types.GenerateContentConfig(
                 system_instruction=self.lead_agent_instruction, tools=self.tools
             ),
             history=self.history,
         )  
 
-    def handle_send_message(self, int, message_text: str):
+    def handle_send_message(self, message_text: str):
         """Alur utama: user mengirim pesan teks."""
 
         if not self.chat_model: 
